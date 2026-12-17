@@ -458,7 +458,7 @@ const CSS_COL=['#ff5a3c','#25d4c7'];
 const SKINS=[{id:'def',name:'Заводской',price:0},{id:'gold',name:'Золото',price:25,col:0xe8b04a,pat:'grad',patCol:0xfff0b0,shine:240,spec:0xffe9a8,glow:0xffc247},{id:'neon',name:'Неон',price:40,col:0x0d1f16,pat:'lines',patCol:0x39ff88,emi:0x0a3a1e,glow:0x39ff88,shine:70},{id:'ice',name:'Лёд',price:60,col:0xeaf6ff,pat:'stripes',patCol:0x3a7fc0,glow:0x8fd3ff,shine:200,spec:0xffffff},{id:'rose',name:'Закат',price:90,col:0xff3d7a,pat:'grad',patCol:0xffc04a,glow:0xff7a5a,shine:160},{id:'ink',name:'Ночь',price:130,col:0x2b2740,pat:'checker',patCol:0xb58cff,glow:0xb58cff,emi:0x1a1030,shine:120}];
 const ACC_PAD='zk_acc_pad';
 const accKey=p=>'zk_acc_kb'+p;
-function accLoad(key){try{const o=JSON.parse(localStorage.getItem(key)||'null');if(o&&typeof o==='object')return Object.assign({stars:0,owned:['def'],skin:'def',rid:0,cur:0},o);}catch(e){}return{stars:0,owned:['def'],skin:'def',rid:0,cur:0};}
+function accLoad(key){try{const o=JSON.parse(localStorage.getItem(key)||'null');if(o&&typeof o==='object')return Object.assign({stars:0,owned:['def'],skin:'def',rid:0},o);}catch(e){}return{stars:0,owned:['def'],skin:'def',rid:0};}
 function accSave(key,a){try{localStorage.setItem(key,JSON.stringify(a));}catch(e){}}
 const S={track:0,car:[0,3],skin:['def','def'],rid:0,role:null,code:'',laps:3,ch:null,phase:'role',mode:'attract',t:0,cd:0,cdN:4,raceT:0,winner:-1,endAt:0,mute:false,
   entry:'',entered:false,joining:false,lastPush:0,lastSig:''};
@@ -878,7 +878,7 @@ function resetCars(){
     c.lapsDone=0;c.lapStart=0;c.best=null;c.acc=0;c.camYaw=h;c.canDrive=false;c.wrong=false;c.rank=1;c.stars=0;c.lift=0;c.blk=0;c.boost=0;c.slow=0;
     c.model.body.rotation.set(0,0,0);
   });
-  S.winner=-1;S.raceT=0;S.endAt=0;placePuddles();placeStars();placeItems();
+  S.winner=-1;S.raceT=0;S.endAt=0;S.refreshT=0;placePuddles();placeStars();placeItems();
 }
 function placePuddles(){
   PUD.forEach(P=>{P.on=false;P.g.visible=false;});
@@ -1060,7 +1060,7 @@ function attractUpdate(dt){
 
 /* ================= Потоки состояний ================= */
 function startCountdown(){
-  audioInit();S.rid=(S.rid|0)+1;S.paused=false;resetCars();
+  audioInit();S.rid=(S.rid|0)+1;S.paused=false;S.padAt=[!!slots[0],!!slots[1]];resetCars();
   S.phase='count';S.mode='split';S.cdT=0;S.cdN=0;S.hold=.3+Math.random()*.9;$('#lights').hidden=true;$('#cd').hidden=true;S.lastSig='';
   $('#results').hidden=true;setTxt($('#banner'),'');
   go('race');
@@ -1121,6 +1121,8 @@ function update(dt){
   if(S.phase==='race'){
     STARS.forEach(s=>{if(!s.on&&s.respawn>0){s.respawn-=dt;if(s.respawn<=0)spawnObj(s,10);}});
     ITEMS.forEach(it=>{if(!it.on&&it.kind!=='oil'&&it.respawn>0){it.respawn-=dt;if(it.respawn<=0)spawnObj(it,14);}});
+    S.refreshT=(S.refreshT||0)+dt;
+    if(S.refreshT>=30){S.refreshT=0;placeStars();placeItems();toast(0,'Всё обновилось!');toast(1,'Всё обновилось!');}
   }
   if(OIL_TEX)OIL_TEX.rotation=S.t*0.25;
   for(const k of ['boost','rush','spike'])if(ITEM_MATS[k])ITEM_MATS[k].emissiveIntensity=0.55+0.35*Math.sin(S.t*4+(k==='rush'?1:k==='spike'?2:0));
@@ -1259,7 +1261,7 @@ function lobbyUI(){
 function pushPresence(force){
   if(!S.ch||S.role!=='screen')return;
   const now=performance.now();if(!force&&now-S.lastPush<200)return;
-  const o={role:'screen',code:S.code,ph:S.phase==='results'?'done':S.phase,laps:S.laps,slots:[slots[0],slots[1]],n:Math.max(0,S.cdN|0),w:S.winner,sc:[S.car[0],S.car[1]],rid:S.rid|0,earn:[cars[0]?(cars[0].stars|0):0,cars[1]?(cars[1].stars|0):0]};
+  const o={role:'screen',code:S.code,ph:S.phase==='results'?'done':S.phase,laps:S.laps,slots:[slots[0],slots[1]],n:Math.max(0,S.cdN|0),w:S.winner,pa:S.padAt||[false,false],sc:[S.car[0],S.car[1]],rid:S.rid|0,earn:[cars[0]?(cars[0].stars|0):0,cars[1]?(cars[1].stars|0):0]};
   if(cars.length){o.sp=[Math.round(Math.abs(cars[0].speed)*3.6),Math.round(Math.abs(cars[1].speed)*3.6)];o.lp=[lapShown(cars[0]),lapShown(cars[1])];}
   const sig=JSON.stringify(o);if(!force&&sig===S.lastSig)return;
   S.lastSig=sig;S.lastPush=now;S.ch.presence(o).catch(()=>{});
@@ -1361,8 +1363,7 @@ function padRender(scr,peers){
 function padShopUpdate(pr,slot){
   padCtx={pr,slot};
   const inRace=pr.ph==='count'||pr.ph==='race';
-  if(inRace&&pr.rid&&padAcc.cur!==pr.rid){padAcc.cur=pr.rid;accSave(ACC_PAD,padAcc);}
-  if(pr.ph==='done'&&slot>=0&&pr.rid&&pr.rid===padAcc.cur&&pr.rid!==padAcc.rid){padAcc.stars+=pr.earn?(pr.earn[slot]|0):0;padAcc.rid=pr.rid;accSave(ACC_PAD,padAcc);}
+  if(pr.ph==='done'&&slot>=0&&pr.rid&&pr.rid!==padAcc.rid&&pr.pa&&pr.pa[slot]){padAcc.stars+=pr.earn?(pr.earn[slot]|0):0;padAcc.rid=pr.rid;accSave(ACC_PAD,padAcc);}
   $('#padShop').hidden=inRace;
   if(!inRace)renderShop();
 }
