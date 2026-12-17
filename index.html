@@ -358,7 +358,6 @@ h1{font:900 clamp(32px,8vw,78px)/.98 var(--disp);letter-spacing:-.02em;margin:0;
         <div class="slot" id="slot1" style="--c:var(--p2)"><div class="who"><i class="dot"></i>ИГРОК 2</div><div class="st">Ждём телефон…</div><div class="kb">Без телефона: ← и →</div></div>
       </div>
       <div><div class="label" style="margin-bottom:8px">Трасса</div><div class="tracks" id="trackGrid"></div></div>
-      <div><div class="label" style="margin-bottom:8px">Машины · полоски: скорость и поворот</div><div id="garage"></div></div>
       <div class="row"><span class="label">3 круга · 6 ботов</span><button class="btn-go" id="btnStart" type="button">Старт</button></div>
       <div class="foot">
         <span class="link" id="linkSt"><i></i><span>Подключаюсь к комнате…</span></span>
@@ -1182,13 +1181,13 @@ function trackPrev(t){
   g.fillStyle='#ffb454';g.strokeStyle='#17111f';g.lineWidth=2;g.beginPath();g.arc(X(pts[0]),Z(pts[0]),6,0,6.3);g.fill();g.stroke();
   return c;
 }
-function syncAccounts(){for(let p=0;p<2;p++)if(!slots[p])S.skin[p]=accLoad(accKey(p)).skin;}
+function syncAccounts(){for(let p=0;p<2;p++)if(!slots[p])S.skin[p]='def';}
 function skinBg(s){return s.col==null?'linear-gradient(135deg,#9aa0b0,#3a3f4e)':'linear-gradient(135deg,'+hex(s.col)+','+hex(s.patCol!=null?s.patCol:s.col)+')';}
 function syncChoices(){
   if(!S.ch)return;let changed=false;
   for(let p=0;p<2;p++){
     const pe=slots[p]?S.ch.peers().find(q=>q.peer===slots[p]):null,pr=pe&&pe.presence;
-    if(!pr){if(!slots[p]){const ks=accLoad(accKey(p)).skin;if(S.skin[p]!==ks){S.skin[p]=ks;changed=true;}}continue;}
+    if(!pr){if(!slots[p]){if(S.skin[p]!=='def'){S.skin[p]='def';changed=true;}}continue;}
     if(S.phase==='lobby'&&pr.car!=null){const k=+pr.car;if(k>=0&&k<CARS.length&&k!==S.car[1-p]&&k!==S.car[p]){S.car[p]=k;changed=true;}}
     const sk=pr.skin;if(sk&&S.skin[p]!==sk&&SKINS.some(s=>s.id===sk)){S.skin[p]=sk;changed=true;}
   }
@@ -1214,11 +1213,6 @@ function buildMenu(){
   const tg=$('#trackGrid');tg.innerHTML='';
   TRACKS.forEach((T,t)=>{const b=document.createElement('button');b.type='button';b.className='topt'+(S.track===t?' on':'');b.append(trackPrev(t));const n=document.createElement('b');n.textContent=T.name;b.append(n);
     b.onclick=()=>{if(S.phase!=='lobby'||S.track===t)return;S.track=t;TR=makeTR(TRACKS[t].ctrl);initWorld();resetCars();at.f=0;buildMenu();};tg.append(b);});
-  const gr=$('#garage');gr.innerHTML='';
-  for(let p=0;p<2;p++){const isPad=!!slots[p];if(!isPad)S.skin[p]=accLoad(accKey(p)).skin;
-    const row=document.createElement('div');row.className='grow';row.style.setProperty('--c',CSS_COL[p]);
-    row.innerHTML='<div class="who"><i class="dot"></i>ИГРОК '+(p+1)+(isPad?' · машину выбирает телефон':' · ★ '+accLoad(accKey(p)).stars)+'</div>';
-    gr.append(row);gr.append(skinRow(p));}
 }
 
 /* ================= HUD ================= */
